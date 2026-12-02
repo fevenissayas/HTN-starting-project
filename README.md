@@ -2,7 +2,7 @@
 
 Python 3.10+ and the standard library only. Run commands from this project directory. No installation, external services, or graphics are needed.
 
-The simulator is complete. **The HTN planner is deliberately unfinished.** Remaining functionality includes compound tasks, alternative methods, recursive decomposition, preconditions and effects during planning, backtracking, and a decision trace.
+The simulator was provided complete. The HTN planner, task hierarchy, greedy comparison, second mission, and planner tests are now implemented; see **[Solution](#solution)** at the end of this file.
 
 ## Run the starter
 
@@ -15,7 +15,7 @@ python3 -m htn_starter.runner scenarios/03_new_raft.json
 python3 -m htn_starter.runner --help
 ```
 
-The demo manually executes a short action sequence and stops before completing the mission. It is not a planner. Tests should pass for the simulator and report five skipped planner tests. Both planner commands intentionally print `UNFINISHED` and exit with code **2** until the TODOs are implemented. This is the expected starter behavior. Once implemented, the runner exits 0 for a validated success or an expected failure, and 1 for invalid input, an invalid plan, or a result that disagrees with the scenario expectation.
+The demo manually executes a short action sequence and stops before completing the mission; it is not a planner. The runner exits 0 for a validated success or an expected failure, 1 for invalid input, an invalid plan, or a result that disagrees with the scenario expectation, and 3 when a search safeguard stops planning (not a proven failure).
 
 ## Already implemented
 
@@ -81,3 +81,148 @@ After HTN works, implement a greedy version using the **same method order** that
 
 Add a second mission, **`repair_bridge_and_return`**, using the existing actions and planner. Its goal is a usable bridge and a character at camp; collecting supplies is not required. Add or reuse domain methods, create tests, and pass a goal predicate to `validate_plan(start, plan, goal=...)`. The runner can also expose the new mission. Do not change the planning algorithm to support the mission. Consider an already usable bridge, available store materials, and insufficient wood.
 
+
+## Solution
+
+### Commands
+
+```sh
+python3 -m unittest discover -s tests -v                    # 24 tests (11 simulator, 13 planner)
+python3 -m htn_starter.runner                               # scenario 02 with full trace
+python3 -m htn_starter.runner scenarios/02_bridge_repair.json --greedy
+python3 -m htn_starter.runner scenarios/05_camp_store.json --mission repair_bridge_and_return
+python3 -m htn_starter.compare                              # HTN vs greedy on all 15 scenarios
+python3 -m htn_starter.compare --traces traces              # regenerate traces/*.txt
+```
+
+### Files
+
+- `htn_starter/domain.py`: compound tasks and ordered methods (hierarchy documented in the module docstring).
+- `htn_starter/planner.py`: `plan()` (recursive HTN with backtracking) and `greedy_plan()` (same method order, no revisiting), plus `SearchLimitReached` and `UnknownTaskError`.
+- `htn_starter/missions.py`: maps each mission to its top-level tasks and goal predicate.
+- `htn_starter/compare.py`: side-by-side comparison table and trace export.
+- `scenarios/extra/`: eight bonus scenarios (kept apart so the public seven-case inventory test still holds).
+- `traces/`: HTN and greedy traces for every scenario.
+- `tests/test_planner.py`: planner tests.
+
+### Task hierarchy
+
+```
+retrieve_supplies
+  mission_complete      at camp with supplies          -> []
+  return_with_supplies  supplies already collected     -> return_to_camp
+  full_trip             otherwise                      -> prepare_resources, reach_island,
+                                                          collect_supplies, return_to_camp
+prepare_resources
+  gather_from_store     at camp, store not empty       -> gather_materials
+  use_inventory         always                         -> []
+reach_island
+  already_on_island / cross_from_riverbank / walk_then_cross (move_to_riverbank, cross_to_island)
+cross_to_island         (preference order)
+  existing_bridge       bridge usable                  -> cross_bridge
+  existing_raft         raft on our side               -> cross_raft
+  new_raft              no raft, >=1 wood, >=1 rope    -> build_raft, cross_raft
+  repair_and_cross      bridge broken, >=2 wood        -> repair_bridge, cross_bridge
+return_to_camp
+  already_at_camp / walk_from_riverbank / bridge_back / raft_back
+```
+
+Reusing what exists comes first, then building. `new_raft` is deliberately tried before `repair_and_cross`, as required. Gathering from the store always comes first: there is no carrying limit, so having more materials never closes off an option. Each method only decides *whether* it applies and *which* subtasks to add, based on the simulated state at the moment its task is reached. Because decomposition is lazy, `cross_to_island` sees the wood gathered by `prepare_resources` earlier in the same plan. Nothing is hard-coded per scenario.
+
+### Planner
+
+`plan(state, tasks, trace)` keeps an ordered agenda of pending tasks and works on the first one:
+
+- **Primitive:** it simulates `apply_action` on the current immutable state. If a precondition fails, that branch fails and `condition_failed` records the reason.
+- **Compound:** it tries each method in order. When a method applies, its subtasks go in front of the *remaining agenda*, and the planner plans the rest of the mission from that point. If anything downstream fails, it returns to this choice point with the state it saved there, records `backtrack` with the downstream reason, and tries the next method. States are frozen dataclasses, so a failed branch cannot leak changes into other branches or into the caller's state.
+
+How results are reported:
+
+- **Success:** a list of action names.
+- **No actions needed:** `[]`, which still counts as success.
+- **No combination of methods works:** `None`.
+- **Unknown task name:** raises `UnknownTaskError`. This is a domain bug, so it is never quietly treated as a planning failure.
+- **No input is mutated.**
+
+**Cycle and depth policy:**
+
+- **Cycles:** if a compound task comes back with the same state while it is still its own ancestor, that branch is pruned as an ordinary failure.
+- **Hard limits:** `max_depth` (50) and `max_expansions` (10,000) raise `SearchLimitReached` and add a `[plan] search limit ... not a proven failure` line to the trace. The runner exits with code 3 in that case. Hitting a limit means "not searched to the end", which is different from "proven impossible".
+
+### Scenario 02 trace (abridged)
+
+```
+[method] cross_to_island.new_raft -> ['build_raft', 'cross_raft']
+  [expand] build_raft (primitive) -> at riverbank, wood=1, rope=0, ...
+  [expand] cross_raft (primitive) -> at island, wood=1, rope=0, ...
+[condition_failed] primitive collect_supplies: need at least one rope to collect supplies
+[backtrack] cross_to_island.new_raft failed later (...rope...); restoring [at riverbank, wood=2, rope=1, ...] and trying next method
+[method] cross_to_island.repair_and_cross -> ['repair_bridge', 'cross_bridge']
+...
+[plan] HTN success: ['move_to_riverbank', 'repair_bridge', 'cross_bridge', 'collect_supplies', 'cross_bridge', 'move_to_camp']
+```
+
+Building the raft passes every one of its own preconditions. The failure only shows up two tasks later, in `collect_supplies`, after the raft has used the only rope. So it is not enough to backtrack only when a method's own conditions fail; the planner has to undo a choice that already succeeded. Full traces are in `traces/`.
+
+### HTN vs greedy (`python3 -m htn_starter.compare`)
+
+| Scenario | Expected | HTN | Greedy |
+| --- | --- | --- | --- |
+| 01_working_bridge | solvable | ok (5) | ok (5) |
+| 02_bridge_repair | solvable | ok (6) | **fail** |
+| 03_new_raft | solvable | ok (6) | ok (6) |
+| 04_insufficient_rope | impossible | fail | fail |
+| 05_camp_store | solvable | ok (7) | **fail** |
+| 06_no_rope | impossible | fail | fail |
+| 07_existing_raft | solvable | ok (5) | ok (5) |
+| 08–15 (extra) | as listed below | all as expected | same as HTN |
+
+`greedy_plan` uses the same methods in the same order. It skips methods whose conditions fail, but once it chooses a method it never reconsiders it. In 02 and 05 (2 wood and 1 rope, after gathering in 05), `new_raft` is the first applicable crossing, so greedy commits to it, crosses, and then cannot collect the supplies. Its trace ends with `greedy: committed to cross_to_island.new_raft, which failed later ... earlier choices are not revisited`. A method being *locally feasible* only means its own preconditions hold right now. It does not mean the resources it uses are not needed by a later task. Wherever greedy does succeed, its plan is identical to the HTN plan (this is tested). The method order was not changed to make greedy look better.
+
+### Second mission: `repair_bridge_and_return`
+
+Goal: the bridge is usable and the character is at camp (`world.bridge_mission_success`). The mission reuses `prepare_resources` and `return_to_camp` and adds `fix_bridge`, with methods `already_usable`, `repair_at_riverbank`, `walk_and_repair`, and `raft_over_and_repair`. The planner did not change. Tested cases:
+
+- **Bridge already usable:** `[]`.
+- **Bridge usable, character on the island:** returns over the bridge.
+- **2 wood in inventory:** repairs the bridge.
+- **2 wood only in the store:** gathers first, then repairs.
+- **1 wood in inventory plus 1 in the store:** gathers first, then repairs.
+- **On the island with a raft:** rafts over, repairs, and walks home.
+- **Only 1 wood:** `None`.
+- **Stuck on the island with no raft:** `None`.
+
+Plans are validated with `validate_plan(start, plan, goal=bridge_mission_success)`. You can also run it with `runner --mission repair_bridge_and_return`.
+
+### Extra scenarios (`scenarios/extra/`)
+
+| File | Setup | Expected | Why |
+| --- | --- | --- | --- |
+| 08_store_rope_enables_raft | broken bridge; 1 wood, 1 rope; store 1 rope | solvable via raft | Same as 04 except for the store; gathering supplies the second rope |
+| 09_raft_stuck_on_island | broken bridge; raft on island; 1 wood, 1 rope | impossible | Only one raft may exist and it is on the far side; 1 wood cannot repair |
+| 10_raft_stuck_repair_instead | as 09 but 2 wood | solvable via repair | `new_raft` is blocked by the existing raft, so `repair_and_cross` is used |
+| 11_rope_only_in_store | usable bridge; store 1 rope | solvable | Contrast with 06: the rope comes from the store |
+| 12_stranded_with_raft | on island with supplies; raft on island | solvable (2 actions) | `return_with_supplies` skips the outbound trip |
+| 13_stranded_no_crossing | on island with supplies; 5 wood, 5 rope; no raft; broken bridge | impossible | Building and repairing both need the riverbank |
+| 14_raft_preferred_when_rope_spare | broken bridge; 3 wood, 2 rope | solvable via raft | Both strategies work; preference order picks the raft with no backtracking |
+| 15_mission_already_complete | at camp with supplies | solvable, `[]` | Empty plan, and the goal really holds (unlike an empty task list) |
+
+### Test results
+
+```
+$ python3 -m unittest discover -s tests -v
+...
+Ran 24 tests in 0.013s
+OK
+```
+
+The planner tests cover:
+
+- **Scenarios:** all public and extra scenarios, each success replayed through `validate_plan`, and the exact plans for the public cases.
+- **Backtracking:** the order of events in the scenario 02 trace.
+- **Method order:** alternative-method preference.
+- **Later failures:** a task failing after an earlier task succeeded.
+- **Empty results:** an empty task list versus achieving the mission goal.
+- **Error cases:** unknown tasks, and that inputs are never mutated.
+- **Search policy:** cycle pruning, and that depth/expansion limits are reported differently from failure.
+- **Comparison and second mission:** the greedy comparison and the second mission.
