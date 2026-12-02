@@ -1,25 +1,4 @@
-"""Recursive HTN planning with backtracking, plus a greedy variant for comparison.
-
-The planner works on an ordered agenda of pending tasks. It repeatedly takes
-the first task:
-
-* primitive: check preconditions by simulating the action on the current
-  (immutable) state; on success continue with the new state, else fail.
-* compound: try its methods in order. An applicable method's subtasks are
-  placed in front of the remaining agenda, and the *whole rest of the mission*
-  is planned from there. If anything later fails, the planner returns to this
-  choice point with the state it had before (states are never mutated) and
-  tries the next method. That is what lets a choice that was locally legal
-  (building a raft) be undone when a later task (collecting supplies) fails.
-
-Search policy:
-
-* Cycles: a compound task reached again with the same state while it is still
-  being decomposed (it is its own ancestor) is pruned as an ordinary failure.
-* Limits: exceeding ``max_depth`` (decomposition depth) or ``max_expansions``
-  (task expansions in total) raises ``SearchLimitReached``. That is not a proof
-  that no plan exists, so it is kept separate from the ``None`` result.
-"""
+"""Recursive HTN planning with backtracking, plus a greedy variant for comparison."""
 from collections.abc import Mapping
 from dataclasses import dataclass
 
