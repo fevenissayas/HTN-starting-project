@@ -45,6 +45,7 @@ class _Entry:
     task: str
     depth: int
     ancestors: frozenset[tuple[str, State]] = frozenset()
+    parent: int | None = None  # search-tree id of the method that introduced this task
 
 
 def _brief(s: State) -> str:
@@ -65,14 +66,20 @@ class _Search:
         self.expansions = 0
         self.last_failure = "no failure recorded"
         self.greedy_stop_reported = False
+        self.next_node = 0
+
+    def new_node(self) -> int:
+        """Search-tree ids increase in exploration order (used by tree.py)."""
+        self.next_node += 1
+        return self.next_node
 
     def check_known(self, task: object) -> None:
         if not isinstance(task, str) or (task not in ACTIONS and task not in self.methods):
             raise UnknownTaskError(f"unknown task: {task!r}")
 
-    def fail(self, reason: str, depth: int) -> None:
+    def fail(self, reason: str, depth: int, **data) -> None:
         self.last_failure = reason
-        self.trace.record("condition_failed", reason, depth)
+        self.trace.record("condition_failed", reason, depth, **data)
 
     def count(self, task: str, depth: int) -> None:
         self.expansions += 1
@@ -92,33 +99,42 @@ class _Search:
         task, depth = entry.task, entry.depth
         self.check_known(task)
         self.count(task, depth)
+        node = self.new_node()
+        info = dict(node=node, parent=entry.parent, task=task)
 
         if task in ACTIONS:
             try:
                 after = apply_action(state, task)
             except ActionError as exc:
-                self.fail(f"primitive {exc}", depth)
+                self.fail(f"primitive {exc}", depth, kind="primitive", state=state, **info)
                 return None
-            self.trace.record("expand", f"{task} (primitive) -> {_brief(after)}", depth)
+            self.trace.record("expand", f"{task} (primitive) -> {_brief(after)}", depth,
+                              kind="primitive", state=after, **info)
             tail = self.solve(after, rest)
             return None if tail is None else [task, *tail]
 
         key = (task, state)
         if key in entry.ancestors:
-            self.fail(f"{task}: cycle (same task and state already being decomposed); pruned", depth)
+            self.fail(f"{task}: cycle (same task and state already being decomposed); pruned", depth,
+                      kind="compound", state=state, **info)
             return None
-        self.trace.record("expand", f"{task} [{_brief(state)}]", depth)
+        self.trace.record("expand", f"{task} [{_brief(state)}]", depth,
+                          kind="compound", state=state, **info)
         for method in self.methods[task]:
             name = method.__name__
             subtasks = method(state)
+            minfo = dict(node=self.new_node(), parent=node, task=task, method=name,
+                         kind="method", state=state)
             if subtasks is None:
-                self.fail(f"{task}.{name}: conditions not met", depth)
+                self.fail(f"{task}.{name}: conditions not met", depth, **minfo)
                 continue
             subtasks = list(subtasks)
             for sub in subtasks:
                 self.check_known(sub)
-            self.trace.record("method", f"{task}.{name} -> {subtasks or '[] (nothing to do)'}", depth)
-            children = tuple(_Entry(sub, depth + 1, entry.ancestors | {key}) for sub in subtasks)
+            self.trace.record("method", f"{task}.{name} -> {subtasks or '[] (nothing to do)'}", depth,
+                              subtasks=subtasks, **minfo)
+            children = tuple(_Entry(sub, depth + 1, entry.ancestors | {key}, minfo["node"])
+                             for sub in subtasks)
             result = self.solve(state, children + rest)
             if result is not None:
                 return result
@@ -127,12 +143,15 @@ class _Search:
                     self.greedy_stop_reported = True
                     self.trace.record("condition_failed",
                                       f"greedy: committed to {task}.{name}, which failed later "
-                                      f"({self.last_failure}); earlier choices are not revisited", depth)
+                                      f"({self.last_failure}); earlier choices are not revisited", depth,
+                                      greedy_stop=True, **minfo)
                 return None
             self.trace.record("backtrack", f"{task}.{name} failed later ({self.last_failure}); "
-                                           f"restoring [{_brief(state)}] and trying next method", depth)
+                                           f"restoring [{_brief(state)}] and trying next method", depth,
+                              rolled_back_to=self.next_node, **minfo)
         self.last_failure = f"{task}: no remaining methods"
-        self.trace.record("backtrack", f"{task}: no remaining methods", depth)
+        self.trace.record("backtrack", f"{task}: no remaining methods", depth,
+                          exhausted=True, kind="compound", state=state, **info)
         return None
 
 
