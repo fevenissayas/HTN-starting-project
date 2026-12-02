@@ -1,0 +1,13 @@
+[expand] retrieve_supplies [at island, wood=5, rope=5, store=0w/0r, bridge=broken, raft=none, supplies=yes]
+[condition_failed] retrieve_supplies.mission_complete: conditions not met
+[method] retrieve_supplies.return_with_supplies -> ['return_to_camp']
+  [expand] return_to_camp [at island, wood=5, rope=5, store=0w/0r, bridge=broken, raft=none, supplies=yes]
+  [condition_failed] return_to_camp.already_at_camp: conditions not met
+  [condition_failed] return_to_camp.walk_from_riverbank: conditions not met
+  [condition_failed] return_to_camp.bridge_back: conditions not met
+  [condition_failed] return_to_camp.raft_back: conditions not met
+  [backtrack] return_to_camp: no remaining methods
+[backtrack] retrieve_supplies.return_with_supplies failed later (return_to_camp: no remaining methods); restoring [at island, wood=5, rope=5, store=0w/0r, bridge=broken, raft=none, supplies=yes] and trying next method
+[condition_failed] retrieve_supplies.full_trip: conditions not met
+[backtrack] retrieve_supplies: no remaining methods
+[plan] HTN failure: no plan found (retrieve_supplies: no remaining methods)

@@ -1,0 +1,11 @@
+[expand] retrieve_supplies [at island, wood=5, rope=5, store=0w/0r, bridge=broken, raft=none, supplies=yes]
+[condition_failed] retrieve_supplies.mission_complete: conditions not met
+[method] retrieve_supplies.return_with_supplies -> ['return_to_camp']
+  [expand] return_to_camp [at island, wood=5, rope=5, store=0w/0r, bridge=broken, raft=none, supplies=yes]
+  [condition_failed] return_to_camp.already_at_camp: conditions not met
+  [condition_failed] return_to_camp.walk_from_riverbank: conditions not met
+  [condition_failed] return_to_camp.bridge_back: conditions not met
+  [condition_failed] return_to_camp.raft_back: conditions not met
+  [backtrack] return_to_camp: no remaining methods
+[condition_failed] greedy: committed to retrieve_supplies.return_with_supplies, which failed later (return_to_camp: no remaining methods); earlier choices are not revisited
+[plan] greedy failure: no plan found (return_to_camp: no remaining methods)

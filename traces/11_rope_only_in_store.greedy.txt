@@ -1,0 +1,23 @@
+[expand] retrieve_supplies [at camp, wood=0, rope=0, store=0w/1r, bridge=usable, raft=none, supplies=no]
+[condition_failed] retrieve_supplies.mission_complete: conditions not met
+[condition_failed] retrieve_supplies.return_with_supplies: conditions not met
+[method] retrieve_supplies.full_trip -> ['prepare_resources', 'reach_island', 'collect_supplies', 'return_to_camp']
+  [expand] prepare_resources [at camp, wood=0, rope=0, store=0w/1r, bridge=usable, raft=none, supplies=no]
+  [method] prepare_resources.gather_from_store -> ['gather_materials']
+    [expand] gather_materials (primitive) -> at camp, wood=0, rope=1, store=0w/0r, bridge=usable, raft=none, supplies=no
+  [expand] reach_island [at camp, wood=0, rope=1, store=0w/0r, bridge=usable, raft=none, supplies=no]
+  [condition_failed] reach_island.already_on_island: conditions not met
+  [condition_failed] reach_island.cross_from_riverbank: conditions not met
+  [method] reach_island.walk_then_cross -> ['move_to_riverbank', 'cross_to_island']
+    [expand] move_to_riverbank (primitive) -> at riverbank, wood=0, rope=1, store=0w/0r, bridge=usable, raft=none, supplies=no
+    [expand] cross_to_island [at riverbank, wood=0, rope=1, store=0w/0r, bridge=usable, raft=none, supplies=no]
+    [method] cross_to_island.existing_bridge -> ['cross_bridge']
+      [expand] cross_bridge (primitive) -> at island, wood=0, rope=1, store=0w/0r, bridge=usable, raft=none, supplies=no
+  [expand] collect_supplies (primitive) -> at island, wood=0, rope=1, store=0w/0r, bridge=usable, raft=none, supplies=yes
+  [expand] return_to_camp [at island, wood=0, rope=1, store=0w/0r, bridge=usable, raft=none, supplies=yes]
+  [condition_failed] return_to_camp.already_at_camp: conditions not met
+  [condition_failed] return_to_camp.walk_from_riverbank: conditions not met
+  [method] return_to_camp.bridge_back -> ['cross_bridge', 'move_to_camp']
+    [expand] cross_bridge (primitive) -> at riverbank, wood=0, rope=1, store=0w/0r, bridge=usable, raft=none, supplies=yes
+    [expand] move_to_camp (primitive) -> at camp, wood=0, rope=1, store=0w/0r, bridge=usable, raft=none, supplies=yes
+[plan] greedy success: ['gather_materials', 'move_to_riverbank', 'cross_bridge', 'collect_supplies', 'cross_bridge', 'move_to_camp']

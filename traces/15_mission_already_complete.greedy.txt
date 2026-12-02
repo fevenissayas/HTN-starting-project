@@ -1,0 +1,3 @@
+[expand] retrieve_supplies [at camp, wood=0, rope=0, store=0w/0r, bridge=broken, raft=none, supplies=yes]
+[method] retrieve_supplies.mission_complete -> [] (nothing to do)
+[plan] greedy success: [] (no actions needed)

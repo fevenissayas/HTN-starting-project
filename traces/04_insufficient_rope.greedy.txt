@@ -1,0 +1,21 @@
+[expand] retrieve_supplies [at camp, wood=1, rope=1, store=0w/0r, bridge=broken, raft=none, supplies=no]
+[condition_failed] retrieve_supplies.mission_complete: conditions not met
+[condition_failed] retrieve_supplies.return_with_supplies: conditions not met
+[method] retrieve_supplies.full_trip -> ['prepare_resources', 'reach_island', 'collect_supplies', 'return_to_camp']
+  [expand] prepare_resources [at camp, wood=1, rope=1, store=0w/0r, bridge=broken, raft=none, supplies=no]
+  [condition_failed] prepare_resources.gather_from_store: conditions not met
+  [method] prepare_resources.use_inventory -> [] (nothing to do)
+  [expand] reach_island [at camp, wood=1, rope=1, store=0w/0r, bridge=broken, raft=none, supplies=no]
+  [condition_failed] reach_island.already_on_island: conditions not met
+  [condition_failed] reach_island.cross_from_riverbank: conditions not met
+  [method] reach_island.walk_then_cross -> ['move_to_riverbank', 'cross_to_island']
+    [expand] move_to_riverbank (primitive) -> at riverbank, wood=1, rope=1, store=0w/0r, bridge=broken, raft=none, supplies=no
+    [expand] cross_to_island [at riverbank, wood=1, rope=1, store=0w/0r, bridge=broken, raft=none, supplies=no]
+    [condition_failed] cross_to_island.existing_bridge: conditions not met
+    [condition_failed] cross_to_island.existing_raft: conditions not met
+    [method] cross_to_island.new_raft -> ['build_raft', 'cross_raft']
+      [expand] build_raft (primitive) -> at riverbank, wood=0, rope=0, store=0w/0r, bridge=broken, raft=riverbank, supplies=no
+      [expand] cross_raft (primitive) -> at island, wood=0, rope=0, store=0w/0r, bridge=broken, raft=island, supplies=no
+  [condition_failed] primitive collect_supplies: need at least one rope to collect supplies
+    [condition_failed] greedy: committed to cross_to_island.new_raft, which failed later (primitive collect_supplies: need at least one rope to collect supplies); earlier choices are not revisited
+[plan] greedy failure: no plan found (primitive collect_supplies: need at least one rope to collect supplies)
