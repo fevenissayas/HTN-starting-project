@@ -31,6 +31,11 @@ def mission_success(state: State) -> bool:
     return state.location == "camp" and state.supplies_collected
 
 
+def bridge_mission_success(state: State) -> bool:
+    """Goal of repair_bridge_and_return: usable bridge, character at camp."""
+    return state.location == "camp" and state.bridge_usable
+
+
 def display(state: State) -> str:
     return (f"Location: {state.location} | Inventory: {state.wood} wood, {state.rope} rope\n"
             f"Camp store: {state.store_wood} wood, {state.store_rope} rope | "
