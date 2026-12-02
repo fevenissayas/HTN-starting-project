@@ -87,7 +87,7 @@ Add a second mission, **`repair_bridge_and_return`**, using the existing actions
 ### Commands
 
 ```sh
-python3 -m unittest discover -s tests -v                    # 24 tests (11 simulator, 13 planner)
+python3 -m unittest discover -s tests -v                    # 32 tests (11 simulator, 13 planner, 8 tree/server)
 python3 -m htn_starter.runner                               # scenario 02 with full trace
 python3 -m htn_starter.runner scenarios/02_bridge_repair.json --greedy
 python3 -m htn_starter.runner scenarios/05_camp_store.json --mission repair_bridge_and_return
@@ -103,7 +103,8 @@ python3 -m htn_starter.compare --traces traces              # regenerate traces/
 - `htn_starter/compare.py`: side-by-side comparison table and trace export.
 - `scenarios/extra/`: eight bonus scenarios (kept apart so the public seven-case inventory test still holds).
 - `traces/`: HTN and greedy traces for every scenario.
-- `tests/test_planner.py`: planner tests.
+- `tests/test_planner.py`: planner tests. `tests/test_tree.py`: search-tree export and server endpoint tests.
+- `htn_starter/tree.py`, `htn_starter/serve.py`, `frontend/`: search-tree visualizer (see below).
 
 ### Task hierarchy
 
@@ -207,12 +208,35 @@ Plans are validated with `validate_plan(start, plan, goal=bridge_mission_success
 | 14_raft_preferred_when_rope_spare | broken bridge; 3 wood, 2 rope | solvable via raft | Both strategies work; preference order picks the raft with no backtracking |
 | 15_mission_already_complete | at camp with supplies | solvable, `[]` | Empty plan, and the goal really holds (unlike an empty task list) |
 
+### Search-tree visualizer (prototype)
+
+```sh
+python3 -m htn_starter.serve            # then open http://127.0.0.1:8000/
+python3 -m htn_starter.serve --port 8765
+```
+
+This is a local web page that draws the planner's search tree and replays it one step at a time. It uses only the standard library: `htn_starter/serve.py` runs the real `plan()` / `greedy_plan()`, and `frontend/` is plain HTML, CSS and JavaScript with no build step.
+
+- **Tree:** compound tasks are square boxes and methods are pills, each with its alternatives; primitive actions are monospace boxes. Colours show each node's fate:
+  - green: part of the final plan
+  - red: failed
+  - orange: a backtracked method
+  - dashed tan: undone by backtracking
+  - maroon: where greedy got stuck
+  - dashed grey: method not applicable
+
+  Hover a backtracked method to highlight the whole branch it undid. Click any node to jump to the step where it was explored and see its state.
+- **Playback:** play/pause, step, slider and speed controls. Keyboard: ← → Home End Space. Nodes appear in exploration order, the current step's trace line is shown, and a small world view (camp, riverbank, river, island, bridge, raft, inventory) shows the simulated state at that moment.
+- **Controls:** pick any of the 15 scenarios, either mission, and HTN or greedy. You can also edit the starting state to plan a custom case. The URL hash records the current view, e.g. `#scenario=02_bridge_repair&planner=greedy&step=19`.
+
+`htn_starter/tree.py` builds the tree from structured trace events. `Trace.record` now also keeps an `events` list alongside the unchanged text lines, and the planner tags each event with a node id and parent id. The search itself is unchanged.
+
 ### Test results
 
 ```
 $ python3 -m unittest discover -s tests -v
 ...
-Ran 24 tests in 0.013s
+Ran 32 tests in 0.039s
 OK
 ```
 
