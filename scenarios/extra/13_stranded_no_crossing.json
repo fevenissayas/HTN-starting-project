@@ -1,0 +1,14 @@
+{
+  "name": "13_stranded_no_crossing",
+  "expected_solvable": false,
+  "state": {
+    "location": "island",
+    "wood": 5,
+    "rope": 5,
+    "store_wood": 0,
+    "store_rope": 0,
+    "bridge_usable": false,
+    "raft_location": null,
+    "supplies_collected": true
+  }
+}

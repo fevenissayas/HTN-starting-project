@@ -1,0 +1,14 @@
+{
+  "name": "08_store_rope_enables_raft",
+  "expected_solvable": true,
+  "state": {
+    "location": "camp",
+    "wood": 1,
+    "rope": 1,
+    "store_wood": 0,
+    "store_rope": 1,
+    "bridge_usable": false,
+    "raft_location": null,
+    "supplies_collected": false
+  }
+}

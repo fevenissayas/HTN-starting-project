@@ -1,0 +1,14 @@
+{
+  "name": "14_raft_preferred_when_rope_spare",
+  "expected_solvable": true,
+  "state": {
+    "location": "camp",
+    "wood": 3,
+    "rope": 2,
+    "store_wood": 0,
+    "store_rope": 0,
+    "bridge_usable": false,
+    "raft_location": null,
+    "supplies_collected": false
+  }
+}
