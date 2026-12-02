@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>HTN Search Tree</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="header">
+    <h1>HTN search tree</h1>
+    <div class="controls">
+      <label>Scenario <select id="scenario"></select></label>
+      <label>Mission <select id="mission"></select></label>
+      <div class="segmented" role="radiogroup" aria-label="Planner">
+        <button type="button" data-planner="htn" class="on" role="radio" aria-checked="true">HTN</button>
+        <button type="button" data-planner="greedy" role="radio" aria-checked="false">Greedy</button>
+      </div>
+      <label class="check"><input type="checkbox" id="showAll"> Show all methods</label>
+    </div>
+  </header>
+
+  <div id="banner" class="banner" hidden></div>
+
+  <main class="layout">
+    <section class="main">
+      <div class="panel tree-panel">
+        <ul class="legend" aria-label="Legend">
+          <li><i class="sw plan"></i>plan</li>
+          <li><i class="sw failed"></i>failed</li>
+          <li><i class="sw backtracked"></i>backtracked</li>
+          <li><i class="sw rolledback"></i>undone</li>
+          <li><i class="sw stuck"></i>greedy stuck</li>
+          <li><i class="sw skipped"></i>not applicable</li>
+        </ul>
+        <div id="treeWrap" class="tree-wrap">
+          <svg id="tree" role="img" aria-label="HTN search tree"></svg>
+        </div>
+        <div class="playback">
+          <button type="button" id="first" title="First step">⏮</button>
+          <button type="button" id="prev" title="Previous step">◀</button>
+          <button type="button" id="play" class="primary" title="Play / pause">▶ Play</button>
+          <button type="button" id="next" title="Next step">▶</button>
+          <button type="button" id="last" title="Final result">⏭</button>
+          <input type="range" id="slider" min="0" value="0" aria-label="Step">
+          <span id="stepLabel" class="step-label"></span>
+          <select id="speed" aria-label="Playback speed">
+            <option value="900">slow</option>
+            <option value="450" selected>normal</option>
+            <option value="150">fast</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="bottom">
+        <div class="panel"><svg id="world" viewBox="0 0 640 190" role="img" aria-label="World state"></svg></div>
+        <div class="panel info">
+          <div id="stepLine" class="step-line"></div>
+          <div id="details" class="details"></div>
+        </div>
+      </div>
+    </section>
+
+    <aside class="side">
+      <section class="panel" id="result" aria-live="polite"></section>
+      <details class="panel">
+        <summary>Edit starting state</summary>
+        <form id="stateForm" class="state-grid" autocomplete="off">
+          <label>Location
+            <select name="location"><option>camp</option><option>riverbank</option><option>island</option></select>
+          </label>
+          <label>Raft
+            <select name="raft_location"><option value="">none</option><option>riverbank</option><option>island</option></select>
+          </label>
+          <label>Wood <input type="number" name="wood" min="0" step="1"></label>
+          <label>Rope <input type="number" name="rope" min="0" step="1"></label>
+          <label>Store wood <input type="number" name="store_wood" min="0" step="1"></label>
+          <label>Store rope <input type="number" name="store_rope" min="0" step="1"></label>
+          <label class="check"><input type="checkbox" name="bridge_usable"> Bridge usable</label>
+          <label class="check"><input type="checkbox" name="supplies_collected"> Supplies collected</label>
+        </form>
+      </details>
+    </aside>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
